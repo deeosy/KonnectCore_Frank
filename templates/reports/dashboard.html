@@ -17,7 +17,7 @@
       active</small></a>
   <a class="metric-card metric-link" href="{% url 'member_list' %}?status=active"><span class="metric-icon tone-blue">{% include "includes/icon.html" with name="members" %}</span><span class="metric-label">Active
       Members</span><strong>{{ metrics.active_members }}</strong><small>In good standing</small></a>
-  <a class="metric-card metric-link" href="{% url 'structure_list' %}"><span class="metric-icon tone-violet">{% include "includes/icon.html" with name="groups" %}</span><span class="metric-label">Total Groups</span><strong>{{ metrics.groups }}</strong><small>Active member groups</small></a>
+  <a class="metric-card metric-link" href="{% url 'structure_list' %}?type=group"><span class="metric-icon tone-violet">{% include "includes/icon.html" with name="groups" %}</span><span class="metric-label">Total Groups</span><strong>{{ metrics.groups }}</strong><small>{{ metrics.active_groups }} active member groups</small></a>
   <a class="metric-card metric-link" href="{% url 'farm_list' %}"><span class="metric-icon tone-teal">{% include "includes/icon.html" with name="farms" %}</span><span class="metric-label">Total Farms</span><strong>{{ metrics.farms }}</strong><small>Registered farms</small></a>
   <a class="metric-card metric-link" href="{% url 'collection_list' %}"><span class="metric-icon tone-amber">{% include "includes/icon.html" with name="collections" %}</span><span class="metric-label">Produce
       Collected</span><strong>{{ metrics.collections }}</strong><small>Collection records</small></a>
@@ -78,10 +78,10 @@
 <div class="dashboard-grid">
   <section class="panel">
     <div class="panel-head">
-      <h2>Members by group</h2><a href="{% url 'structure_list' %}">Manage groups →</a>
+      <h2>Members by group</h2><a href="{% url 'structure_list' %}?type=group">Manage groups →</a>
     </div>
     <div class="panel-body">{% for group in group_summary %}<div class="progress-row"><a
-          href="{% url 'structure_detail' group.id %}"><strong>{{ group.name }}</strong></a>
+          href="{% url 'structure_detail' group.id %}"><strong>{{ group.name }}</strong></a>{% if not group.is_active %} <span class="status status-inactive">Inactive</span>{% endif %}
         <div class="progress-track">
           <div class="progress-fill" style="width:{% widthratio group.total_members metrics.members 100 %}%"></div>
         </div><strong>{{ group.total_members }}</strong>

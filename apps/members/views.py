@@ -18,6 +18,7 @@ from apps.finance.models import FinancialRecord
 from apps.organisations.decorators import manager_or_admin_required, organisation_required
 from apps.organisations.scope import operational_staff_required, visible_member_ids, visible_members
 
+from . import form_tokens
 from .forms import MemberDocumentForm, MemberForm, MemberIDVerificationForm, MemberImportForm
 from .identification import public_profile_config
 from .models import Member, MemberDocument, MemberHistory
@@ -210,19 +211,27 @@ def create_member_with_farm(form, farm_form, *, organisation, actor):
 
 @manager_or_admin_required
 def member_create(request):
+    token = request.POST.get(form_tokens.FIELD_NAME) or form_tokens.new_token(request)
     form = MemberForm(request.POST or None, request.FILES or None, organisation=request.organisation)
     farm_form = MemberFarmForm(request.POST or None, organisation=request.organisation)
     if request.method == "POST":
-        member_valid = form.is_valid()
-        farm_valid = farm_form.is_valid()
-        if member_valid and farm_valid:
-            member = create_member_with_farm(form, farm_form, organisation=request.organisation, actor=request.user)
-            if member is not None:
-                messages.success(request, "Member added.")
-                return redirect("member_detail", member_id=member.pk)
+        if form_tokens.is_used(request, token):
+            form.add_error(None, "This form was already submitted. Reload the page to add another member.")
+        else:
+            member_valid = form.is_valid()
+            farm_valid = farm_form.is_valid()
+            if member_valid and farm_valid:
+                member = create_member_with_farm(form, farm_form, organisation=request.organisation, actor=request.user)
+                if member is not None:
+                    form_tokens.mark_used(request, token)
+                    messages.success(request, "Member added.")
+                    if request.POST.get("next") == "another":
+                        return redirect("member_create")
+                    return redirect("member_detail", member_id=member.pk)
     return render(request, "members/member_form.html", {
         "form": form, "farm_form": farm_form, "title": "Add member",
         "id_profile_config": json.dumps(public_profile_config()),
+        form_tokens.FIELD_NAME: token,
     })
 
 

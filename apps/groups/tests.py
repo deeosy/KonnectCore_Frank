@@ -201,6 +201,52 @@ class StructureRoleTests(StructureFixture):
             self.assertEqual(unit.field_officer, self.alpha_field)
 
 
+class StructureFormLayoutTests(StructureFixture):
+    def test_create_form_is_organised_into_responsive_sections(self):
+        self.login_as(self.alpha_admin, self.alpha)
+        response = self.client.get(reverse("structure_create"))
+        self.assertEqual(response.status_code, 200)
+        for legend in ("Unit details", "Placement and ownership", "Status"):
+            self.assertContains(response, f"<legend>{legend}</legend>")
+        for label in ("Name", "Unit type", "Parent", "Leader", "Field officer", "Description", "Is active"):
+            self.assertContains(response, label)
+        self.assertContains(response, "Choose unit type")
+        self.assertContains(response, "No parent (top level)")
+        self.assertContains(response, "form-actions-buttons")
+        self.assertContains(response, "form-section-wide")
+        self.assertContains(response, "Save and add members")
+        self.assertContains(response, "Save unit")
+        self.assertTrue(response.context["form"]["is_active"].value())
+
+
+class StructureDashboardTests(StructureFixture):
+    def test_dashboard_counts_created_and_inactive_groups(self):
+        self.login_as(self.alpha_admin, self.alpha)
+        before = self.client.get(reverse("dashboard")).context["metrics"]
+        self.assertEqual(before["groups"], 1)
+        self.assertEqual(before["active_groups"], 1)
+
+        payload = self.unit_payload(
+            name="New Dashboard Group",
+            unit_type=StructureUnit.Type.GROUP,
+            is_active="",
+        )
+        response = self.client.post(reverse("structure_create"), payload)
+        unit = StructureUnit.objects.get(organisation=self.alpha, name="New Dashboard Group")
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(unit.is_active)
+
+        dashboard = self.client.get(reverse("dashboard"))
+        metrics = dashboard.context["metrics"]
+        self.assertEqual(metrics["groups"], 2)
+        self.assertEqual(metrics["active_groups"], 1)
+        self.assertContains(dashboard, "2")
+        self.assertContains(dashboard, "1 active member groups")
+        self.assertContains(dashboard, "New Dashboard Group")
+        self.assertContains(dashboard, "Inactive")
+        self.assertContains(dashboard, reverse("structure_list") + "?type=group")
+
+
 class AssignmentWorkflowTests(StructureFixture):
     def test_manager_assigns_and_removes_tenant_member(self):
         self.login_as(self.alpha_manager, self.alpha)

@@ -156,6 +156,20 @@ if (typeof document !== "undefined") {
     var form = input.form;
     var numberField = input.closest ? input.closest(".id-number-field") : null;
     var authority = form ? form.querySelector('[name="id_issuing_authority"]') : null;
+    function helpFor(name) {
+      var element = form ? form.querySelector('[name="' + name + '"]') : null;
+      return element && element.id ? document.getElementById(element.id + "_helptext") : null;
+    }
+    var documentHelp = helpFor("id_document_name");
+    var authorityHelp = helpFor("id_issuing_authority");
+    var originalDocumentHelp = documentHelp ? documentHelp.textContent : "";
+    var originalAuthorityHelp = authorityHelp ? authorityHelp.textContent : "";
+    if (authority) {
+      authority.addEventListener("input", function () {
+        // A manually corrected issuer is no longer a value we should replace.
+        delete authority.dataset.autoIssuer;
+      });
+    }
     function fieldFor(name) {
       var element = form ? form.querySelector('[name="' + name + '"]') : null;
       return element && element.closest ? element.closest("p") : null;
@@ -224,7 +238,7 @@ if (typeof document !== "undefined") {
       return result;
     }
 
-    function applyProfile() {
+    function applyProfile(changed) {
       var formatter = currentFormatter();
       input.setAttribute("placeholder", formatter.placeholder);
       input.setAttribute("autocomplete", formatter.autocomplete);
@@ -236,16 +250,30 @@ if (typeof document !== "undefined") {
       if (help) { help.textContent = formatter.help; }
 
       var none = !type.value;
+      var isOther = type.value === "other";
       // "No identification" removes every ID-specific input from the form.
       if (numberField) { numberField.classList.toggle("is-hidden", none); }
       if (frontField) { frontField.classList.toggle("is-hidden", none); }
       if (backField) { backField.classList.toggle("is-hidden", none); }
       if (status) { status.classList.toggle("is-hidden", none); }
       if (otherFields) {
-        otherFields.classList.toggle("is-hidden", none || type.value !== "other");
+        otherFields.classList.toggle("is-hidden", none || !isOther);
+      }
+      if (documentHelp) {
+        documentHelp.textContent = isOther ? "Required when the document type is Other." : originalDocumentHelp;
+      }
+      if (authorityHelp) {
+        authorityHelp.textContent = isOther
+          ? "Filled automatically for standard documents; edit if needed. Required for Other."
+          : originalAuthorityHelp;
       }
 
-      if (authority && !none && type.value !== "other" && formatter.issuingAuthority) {
+      if (authority && (none || (isOther && changed))) {
+        // Do not carry an EC/NIA value into "Other". A saved value on an
+        // existing Other record is kept because the type did not change.
+        authority.value = "";
+        delete authority.dataset.autoIssuer;
+      } else if (authority && !none && !isOther && formatter.issuingAuthority) {
         // Populate the known issuer on selection; operators can still edit it.
         if (!authority.value || authority.dataset.autoIssuer !== type.value) {
           authority.value = formatter.issuingAuthority;
@@ -302,12 +330,13 @@ if (typeof document !== "undefined") {
 
     type.addEventListener("change", function () {
       var canonical = formatterFor(previousType).toData(input.value);
+      var changed = previousType !== type.value;
       previousType = type.value;
       var formatter = currentFormatter();
       var result = api.applyValue(formatter, formatter.toDisplay(formatter.toData(canonical)));
       result.caret = formatter.caretFromDataIndex(result.data, result.data.length);
       input.removeAttribute("data-legacy-display");
-      applyProfile();
+      applyProfile(changed);
       setDisplay(result, document.activeElement === input);
       updateStatus(result);
     });
@@ -323,7 +352,7 @@ if (typeof document !== "undefined") {
       });
     }
 
-    applyProfile();
+    applyProfile(false);
     var initial = api.applyValue(currentFormatter(), input.value, input.value.length);
     if (currentFormatter().canAutoFormat(input.value, initial.data)) {
       input.removeAttribute("data-legacy-display");

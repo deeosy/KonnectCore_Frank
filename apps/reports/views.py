@@ -78,13 +78,18 @@ def dashboard(request):
     # Money definitions (UAT I-6): `amount` is owed/scheduled, `paid_amount` is money actually paid.
     # Outgoing = paid by the organisation; incoming = paid by members to the organisation.
     totals = finance_totals(finance)
+    # "Total Groups" must count every group in the organisation, including one
+    # that was created but later deactivated. "Members by group" uses the same
+    # list so a newly created group is immediately visible on the dashboard.
     groups = StructureUnit.objects.for_organisation(org).filter(
-        unit_type=StructureUnit.Type.GROUP, is_active=True
+        unit_type=StructureUnit.Type.GROUP
     )
+    active_groups = groups.filter(is_active=True)
     metrics = {
         "members": members.count(),
         "active_members": members.filter(status=Member.Status.ACTIVE).count(),
         "groups": groups.count(),
+        "active_groups": active_groups.count(),
         "farms": Farm.objects.for_organisation(org).count(),
         "collections": collections.count(),
         "quantities": quantities,

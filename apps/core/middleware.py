@@ -25,7 +25,7 @@ CSP_TEMPLATE = (
     "default-src 'self'; "
     "script-src 'self' 'nonce-{nonce}' https://unpkg.com; "
     "style-src 'self' 'unsafe-inline' https://unpkg.com; "
-    "img-src 'self' data: https://unpkg.com https://tile.openstreetmap.org; "
+    "img-src 'self' blob: data: https://unpkg.com https://tile.openstreetmap.org; "
     "font-src 'self'; "
     "connect-src 'self'; "
     "object-src 'none'; "

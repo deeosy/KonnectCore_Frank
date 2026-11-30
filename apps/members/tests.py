@@ -300,8 +300,8 @@ class MemberImportTests(MemberFixture):
         self.login_as(self.alpha_admin, self.alpha)
         uploaded = self.upload_csv(
             "first_name,last_name,membership_number,phone,location,status\n"
-            "Kojo,Asare,A-100,+2331,Sunyani,active\n"
-            "Esi,Boateng,A-101,+2332,Accra,inactive\n"
+            "Kojo,Asare,A-100,+233241234567,Sunyani,active\n"
+            "Esi,Boateng,A-101,0241234568,Accra,inactive\n"
         )
         response = self.client.post(reverse("member_import"), {"file": uploaded})
         self.assertRedirects(response, reverse("member_list"))

@@ -11,6 +11,13 @@ class StructureUnitForm(forms.ModelForm):
         model = StructureUnit
         fields = ["name", "unit_type", "parent", "leader", "field_officer", "description", "is_active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+        help_texts = {  # noqa: RUF012
+            "unit_type": "Choose Group for a group that should count on the dashboard.",
+            "parent": "Optional. Use this to build Region → District → Group.",
+            "leader": "Optional. Must be an active member of this organisation.",
+            "field_officer": "Optional. Must be an active field officer of this organisation.",
+            "is_active": "Uncheck only when this unit is no longer in use.",
+        }
 
     def __init__(self, *args, organisation, **kwargs):
         self.organisation = organisation
@@ -27,6 +34,19 @@ class StructureUnitForm(forms.ModelForm):
             is_active=True,
             user__is_active=True,
         ).select_related("user")
+        self.fields["unit_type"].choices = [
+            ("", "Choose unit type") if value == "" else (value, label)
+            for value, label in self.fields["unit_type"].choices
+        ]
+        for field_name, prompt in (
+            ("parent", "No parent (top level)"),
+            ("leader", "No leader"),
+            ("field_officer", "No field officer"),
+        ):
+            if self.fields[field_name].empty_label is not None:
+                self.fields[field_name].empty_label = prompt
+        if not self.instance.pk:
+            self.initial.setdefault("is_active", True)
         self.fields["parent"].required = False
         self.fields["leader"].required = False
         self.fields["field_officer"].required = False

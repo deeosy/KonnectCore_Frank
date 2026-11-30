@@ -11,6 +11,7 @@ from apps.organisations.scope import operational_staff_required
 
 from .forms import GroupMemberAssignmentForm, NewMemberAssignmentForm, StructureUnitForm
 from apps.farms.forms import MemberFarmForm
+from apps.members import form_tokens
 from apps.members.forms import MemberForm
 from apps.members.identification import public_profile_config
 from apps.members.models import Member
@@ -109,35 +110,41 @@ def assignment_add(request, unit_id):
 def assignment_new_member(request, unit_id):
     """Kennedy feedback item 6: create a new member (with optional farm) and add them to this unit in one step."""
     unit = get_object_or_404(StructureUnit.objects.for_organisation(request.organisation), pk=unit_id)
+    token = request.POST.get(form_tokens.FIELD_NAME) or form_tokens.new_token(request)
     form = MemberForm(request.POST or None, request.FILES or None, organisation=request.organisation)
     farm_form = MemberFarmForm(request.POST or None, organisation=request.organisation)
     join_form = NewMemberAssignmentForm(request.POST or None)
     if request.method == "POST":
-        results = [form.is_valid(), farm_form.is_valid(), join_form.is_valid()]
-        if all(results):
-            member = None
-            with transaction.atomic():
-                member = create_member_with_farm(form, farm_form, organisation=request.organisation, actor=request.user)
+        if form_tokens.is_used(request, token):
+            form.add_error(None, "This form was already submitted. Reload the page to add another member.")
+        else:
+            results = [form.is_valid(), farm_form.is_valid(), join_form.is_valid()]
+            if all(results):
+                member = None
+                with transaction.atomic():
+                    member = create_member_with_farm(form, farm_form, organisation=request.organisation, actor=request.user)
+                    if member is not None:
+                        assignment = GroupMemberAssignment(
+                            organisation=request.organisation,
+                            unit=unit,
+                            member=member,
+                            joined_at=join_form.cleaned_data.get("joined_at"),
+                        )
+                        assignment.full_clean()
+                        assignment.save()
                 if member is not None:
-                    assignment = GroupMemberAssignment(
-                        organisation=request.organisation,
-                        unit=unit,
-                        member=member,
-                        joined_at=join_form.cleaned_data.get("joined_at"),
-                    )
-                    assignment.full_clean()
-                    assignment.save()
-            if member is not None:
-                messages.success(request, f"{member.full_name} added to {unit.name}.")
-                if request.POST.get("next") == "another":
-                    return redirect("assignment_new_member", unit_id=unit.pk)
-                return redirect("structure_detail", unit_id=unit.pk)
+                    form_tokens.mark_used(request, token)
+                    messages.success(request, f"{member.full_name} added to {unit.name}.")
+                    if request.POST.get("next") == "another":
+                        return redirect("assignment_new_member", unit_id=unit.pk)
+                    return redirect("structure_detail", unit_id=unit.pk)
     return render(request, "groups/new_member_form.html", {
         "form": form,
         "farm_form": farm_form,
         "join_form": join_form,
         "unit": unit,
         "id_profile_config": json.dumps(public_profile_config()),
+        form_tokens.FIELD_NAME: token,
     })
 
 

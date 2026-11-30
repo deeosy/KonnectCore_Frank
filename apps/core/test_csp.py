@@ -30,6 +30,7 @@ class ContentSecurityPolicyTests(TestCase):
         self.assertIn("https://unpkg.com", policy.split("style-src", 1)[1].split(";", 1)[0])
         self.assertIn("https://unpkg.com", policy.split("img-src", 1)[1].split(";", 1)[0])
         self.assertIn("https://tile.openstreetmap.org", policy.split("img-src", 1)[1].split(";", 1)[0])
+        self.assertIn("blob:", policy.split("img-src", 1)[1].split(";", 1)[0])
 
     def test_referrer_policy_sends_origin_to_external_map_tile_server(self):
         response = self.client.get("/login/")

@@ -12,6 +12,7 @@ from apps.collections.forms import CollectionRecordForm
 from apps.farms.forms import FarmForm,MemberFarmForm
 from apps.farms.models import Farm
 from apps.groups.models import GroupMemberAssignment
+from apps.members import form_tokens
 from apps.members.forms import MemberForm
 from apps.members.identification import public_profile_config
 from apps.members.models import Member,MemberHistory
@@ -51,15 +52,20 @@ def activity_workspace(request):
 
 @field_only
 def register_member(request):
+ token=request.POST.get(form_tokens.FIELD_NAME) or form_tokens.new_token(request)
  form=MemberForm(request.POST or None,request.FILES or None,organisation=request.organisation)
  farm_form=MemberFarmForm(request.POST or None,organisation=request.organisation)
  if request.method=='POST':
-  member_valid=form.is_valid();farm_valid=farm_form.is_valid()
-  if member_valid and farm_valid:
-   x=create_member_with_farm(form,farm_form,organisation=request.organisation,actor=request.user)
-   if x is not None:
-    messages.success(request,f'{x.full_name} has been added and is awaiting assignment. The member will appear in your list once an Admin or Manager adds them to one of your groups.');return redirect('field_home')
- return render(request,'field/form.html',{'form':form,'farm_form':farm_form,'title':'Add member','id_profile_config':json.dumps(public_profile_config())})
+  if form_tokens.is_used(request,token):
+   form.add_error(None,'This form was already submitted. Reload the page to add another member.')
+  else:
+   member_valid=form.is_valid();farm_valid=farm_form.is_valid()
+   if member_valid and farm_valid:
+    x=create_member_with_farm(form,farm_form,organisation=request.organisation,actor=request.user)
+    if x is not None:
+     form_tokens.mark_used(request,token)
+     messages.success(request,f'{x.full_name} has been added and is awaiting assignment. The member will appear in your list once an Admin or Manager adds them to one of your groups.');return redirect('field_home')
+ return render(request,'field/form.html',{'form':form,'farm_form':farm_form,'title':'Add member','id_profile_config':json.dumps(public_profile_config()),form_tokens.FIELD_NAME:token})
 @field_only
 def member_detail(request,member_id):
  """Read-only member page limited to the officer's assigned members (404 otherwise)."""

@@ -13,6 +13,8 @@ from apps.organisations.models import OrganisationOwnedModel
 
 from .history_display import format_changes
 from .identification import mask_number, normalize
+from .names import validate_person_name
+from .phones import validate_ghana_phone
 
 
 # ==============================================================================
@@ -174,6 +176,20 @@ class Member(OrganisationOwnedModel):
             super().clean_fields(exclude=exclude)
         except ValidationError as exc:
             errors = exc.update_error_dict(errors)
+
+        for field, label in (("first_name", "First name"), ("last_name", "Last name")):
+            if field not in exclude:
+                try:
+                    setattr(self, field, validate_person_name(getattr(self, field), label))
+                except ValidationError as exc:
+                    errors[field] = exc.messages
+        for field, label in (("phone", "Phone number"), ("nok_phone", "Next of kin phone")):
+            if field not in exclude:
+                try:
+                    validate_ghana_phone(getattr(self, field), label=label)
+                except ValidationError as exc:
+                    errors[field] = exc.messages
+
         if errors:
             raise ValidationError(errors)
 

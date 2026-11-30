@@ -114,6 +114,13 @@ class MemberFarmForm(forms.ModelForm):
         fields = ["name", "size", "size_unit", "location", "latitude", "longitude"]
         widgets = {"latitude": forms.NumberInput(attrs={"step": "0.000001"}), "longitude": forms.NumberInput(attrs={"step": "0.000001"})}
         labels = {"name": "Farm name", "location": "Farm location"}
+        help_texts = {  # noqa: RUF012
+            "name": "Optional. Leave blank to use the organisation's default farm name.",
+            "size": "Use a decimal value, for example 2.5. Leave blank if unknown.",
+            "location": "Town, community or address. Current location and map are available below.",
+            "latitude": "Set from current location, choose a point on the map, or type manually.",
+            "longitude": "Set from current location, choose a point on the map, or type manually.",
+        }
 
     def __init__(self, *args, organisation, **kwargs):
         kwargs.setdefault("prefix", "farm")
@@ -125,6 +132,12 @@ class MemberFarmForm(forms.ModelForm):
         # Only the crops this organisation has configured can be chosen. When
         # none exist the dropdown renders empty (just the blank option).
         self.fields["crop"].queryset = Crop.objects.for_organisation(organisation).filter(is_active=True)
+
+    def clean_size(self):
+        size = self.cleaned_data.get("size")
+        if size is not None and size < 0:
+            raise forms.ValidationError("Farm size cannot be negative.")
+        return size
 
     def clean_size_unit(self):
         return self.cleaned_data.get("size_unit") or Farm.SizeUnit.HECTARES

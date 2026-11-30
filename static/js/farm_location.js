@@ -21,6 +21,7 @@
   status.className = "muted small location-status";
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
+  status.textContent = "Used only to fill farm coordinates. You can still type them or use the map.";
   wrap.appendChild(button);
   wrap.appendChild(status);
   if (!hasGeolocation) {
@@ -57,9 +58,16 @@
     }
     return [latitude, longitude];
   }
+  function setValidity(input, message) {
+    if (input && typeof input.setCustomValidity === "function") {
+      input.setCustomValidity(message || "");
+    }
+  }
   function setCoordinates(latitude, longitude, panMap) {
     lat.value = latitude.toFixed(6);
     lng.value = longitude.toFixed(6);
+    setValidity(lat);
+    setValidity(lng);
     lat.dispatchEvent(new Event("change", { bubbles: true }));
     lng.dispatchEvent(new Event("change", { bubbles: true }));
     if (marker) {
@@ -113,6 +121,27 @@
   }
   lat.addEventListener("change", updateMarkerFromInputs);
   lng.addEventListener("change", updateMarkerFromInputs);
+
+  function validateCoordinateInputs() {
+    var messages = [];
+    var latitude = Number(lat.value);
+    var longitude = Number(lng.value);
+    if (lat.value.trim() && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) {
+      setValidity(lat, "Latitude must be between -90 and 90.");
+      messages.push("Latitude must be between -90 and 90.");
+    } else {
+      setValidity(lat);
+    }
+    if (lng.value.trim() && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) {
+      setValidity(lng, "Longitude must be between -180 and 180.");
+      messages.push("Longitude must be between -180 and 180.");
+    } else {
+      setValidity(lng);
+    }
+    if (messages.length) { status.textContent = messages.join(" "); }
+  }
+  lat.addEventListener("input", validateCoordinateInputs);
+  lng.addEventListener("input", validateCoordinateInputs);
 
   var MESSAGES = {
     1: "Location permission was denied. Allow location for this site, or type the coordinates.",

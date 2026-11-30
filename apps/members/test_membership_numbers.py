@@ -75,13 +75,13 @@ class MemberFormDuplicateTests(MemberFixture):
         response = self.client.post(reverse("field_member_create"), self.member_payload("A-001"))
         self.assert_rejected(response, before)
 
-    def test_blank_number_still_reports_required(self):
+    def test_blank_number_is_generated_with_organisation_convention(self):
         self.login_as(self.alpha_admin, self.alpha)
-        before = Member.objects.count()
         response = self.client.post(reverse("member_create"), self.member_payload("   "))
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(Member.objects.count(), before)
-        self.assertTrue(response.context["form"].errors.get("membership_number"))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            Member.objects.for_organisation(self.alpha).filter(membership_number="A-002").exists()
+        )
 
     def test_model_full_clean_still_requires_number(self):
         member = Member(
